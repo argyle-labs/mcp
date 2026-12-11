@@ -20,27 +20,29 @@ use crate::tools::make_mcp_pool;
 
 #[orca_struct(args)]
 pub struct McpSyncSpecsArgs {
-    /// Registered MCP server to pull specs from.
+    #[orca(description = "Registered MCP server to pull specs from.")]
     pub server: String,
 }
 
-/// Result of an `mcp.sync_specs` run. Local mirror of the former db-crate
-/// `openapi_specs_registry::SyncMcpSpecsResult`, which lived behind the heavy
-/// `db-incore` path and is gone on the light profile.
 #[orca_struct]
+#[orca(
+    description = "Result of an `mcp.sync_specs` run. Local mirror of the former db-crate `openapi_specs_registry::SyncMcpSpecsResult`, which lived behind the heavy `db-incore` path and is gone on the light profile."
+)]
 pub struct SyncMcpSpecsResult {
-    /// The server the specs were pulled from.
+    #[orca(description = "The server the specs were pulled from.")]
     pub server: String,
-    /// Number of specs successfully cached.
+    #[orca(description = "Number of specs successfully cached.")]
     pub synced: u32,
-    /// Per-repo error messages for specs that failed to sync.
+    #[orca(description = "Per-repo error messages for specs that failed to sync.")]
     pub errors: Vec<String>,
 }
 
-/// [MUTATES STATE] Connect to `server` (a registered MCP server), call its
-/// `{prefix}_spec_list` and `{prefix}_spec_schema` tools, and upsert every
-/// advertised repo into orca.db.
-#[orca_tool(domain = "mcp", verb = "sync_specs")]
+#[orca_tool(
+    id = "01a2641e-ed38-7bea-9360-846b324b2e1e",
+    domain = "mcp",
+    verb = "sync_specs",
+    description = "[MUTATES STATE] Connect to `server` (a registered MCP server), call its `{prefix}_spec_list` and `{prefix}_spec_schema` tools, and upsert every advertised repo into orca.db."
+)]
 async fn mcp_sync_specs(
     args: McpSyncSpecsArgs,
     _ctx: &contract::ToolCtx,

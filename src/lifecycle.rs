@@ -27,7 +27,7 @@ use crate::client::McpPool;
 
 #[orca_struct(args)]
 pub struct McpHealthArgs {
-    /// Server name to probe. Omit to probe every registered server.
+    #[orca(description = "Server name to probe. Omit to probe every registered server.")]
     #[arg(long)]
     pub name: Option<String>,
 }
@@ -35,11 +35,11 @@ pub struct McpHealthArgs {
 #[orca_struct]
 pub struct McpHealthServer {
     pub server: String,
-    /// True if the `initialize` + `tools/list` handshake succeeded.
+    #[orca(description = "True if the `initialize` + `tools/list` handshake succeeded.")]
     pub reachable: bool,
-    /// Number of tools the server advertised (0 when unreachable).
+    #[orca(description = "Number of tools the server advertised (0 when unreachable).")]
     pub tools: u32,
-    /// Connection error, when the handshake failed.
+    #[orca(description = "Connection error, when the handshake failed.")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
@@ -60,10 +60,12 @@ fn make_mcp_pool() -> McpPool {
     McpPool::new()
 }
 
-/// Probe registered MCP server(s) with the real connect + handshake sequence
-/// and report reachability. The lifecycle "is it alive" check for an MCP
-/// client — does live I/O, never a table lookup.
-#[orca_tool(domain = "mcp", verb = "health")]
+#[orca_tool(
+    id = "01a2641e-ed39-7b12-8527-190844ec8e55",
+    domain = "mcp",
+    verb = "health",
+    description = "Probe registered MCP server(s) with the real connect + handshake sequence and report reachability. The lifecycle \"is it alive\" check for an MCP client — does live I/O, never a table lookup."
+)]
 async fn mcp_health(args: McpHealthArgs, _ctx: &contract::ToolCtx) -> Result<McpHealthOutput> {
     let pool = Arc::new(make_mcp_pool());
     let configs = pool.read_configs();
