@@ -1,6 +1,7 @@
 [package]
 name = "mcp"
 version = "0.1.0"
+license = "LicenseRef-PolyForm-Strict-1.0.0"
 # 2024 edition: the federation client uses `if let … && …` let-chains, stable
 # only in the 2024 edition (matches the orca workspace edition).
 edition = "2024"
