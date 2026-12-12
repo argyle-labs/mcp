@@ -112,7 +112,7 @@ pub struct SyncToolsOutput {
 
 #[orca_struct(args)]
 pub struct ListToolMappingsArgs {
-    /// Filter by server name (omit for all).
+    #[orca(description = "Filter by server name (omit for all).")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 }

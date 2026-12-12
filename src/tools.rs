@@ -52,8 +52,12 @@ pub struct McpListOutput {
     pub servers: Vec<McpServerRow>,
 }
 
-/// List every registered MCP server with its tool mappings nested.
-#[orca_tool(domain = "mcp", verb = "list")]
+#[orca_tool(
+    id = "01a2641e-ed38-7f98-9d3f-c6422782f144",
+    domain = "mcp",
+    verb = "list",
+    description = "List every registered MCP server with its tool mappings nested."
+)]
 async fn mcp_list(_args: McpListArgs, _ctx: &contract::ToolCtx) -> anyhow::Result<McpListOutput> {
     let servers = core_tables::mcp_servers::list()?;
     let all_mappings = core_tables::tool_mappings::all()?;
@@ -93,7 +97,9 @@ async fn mcp_list(_args: McpListArgs, _ctx: &contract::ToolCtx) -> anyhow::Resul
 
 #[orca_struct(args)]
 pub struct McpDetailArgs {
-    /// Server name. Omit to return the full federated tool catalogue across all servers.
+    #[orca(
+        description = "Server name. Omit to return the full federated tool catalogue across all servers."
+    )]
     #[serde(default)]
     pub name: Option<String>,
 }
@@ -102,15 +108,21 @@ pub struct McpDetailArgs {
 #[derive(Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct McpDetailOutput {
-    /// Populated when `name` was supplied.
+    #[orca(description = "Populated when `name` was supplied.")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub server: Option<McpServerRow>,
-    /// Live tool advertisement. When `name` is set, only that server's tools;
-    /// when omitted, every registered server's tools.
+    #[orca(
+        description = "Live tool advertisement. When `name` is set, only that server's tools; when omitted, every registered server's tools."
+    )]
     pub tools: Vec<McpToolEntry>,
 }
 
-#[orca_tool(domain = "mcp", verb = "detail")]
+#[orca_tool(
+    id = "01a2641e-ed38-74a0-8ad4-d81e50239d5d",
+    domain = "mcp",
+    verb = "detail",
+    description = "Show one registered MCP server with its mappings, plus the live tool advertisement."
+)]
 async fn mcp_detail(
     args: McpDetailArgs,
     _ctx: &contract::ToolCtx,
@@ -190,35 +202,43 @@ async fn mcp_detail(
 #[orca_struct(args)]
 #[serde(rename_all = "camelCase", default)]
 pub struct McpUpdateArgs {
-    /// Server name. Required for register/map/unmap/sync (unless `sync_all=true`).
+    #[orca(
+        description = "Server name. Required for register/map/unmap/sync (unless `sync_all=true`)."
+    )]
     #[arg(long)]
     pub name: Option<String>,
-    /// Register-or-update: when set, upserts the server row using `name`+this+args+env.
+    #[orca(
+        description = "Register-or-update: when set, upserts the server row using `name`+this+args+env."
+    )]
     #[arg(long)]
     pub command: Option<String>,
-    /// Arg list for the server command.
+    #[orca(description = "Arg list for the server command.")]
     #[arg(long)]
     pub args: Option<Vec<String>>,
-    /// Env map (REST/MCP only — CLI K=V parsing not currently supported).
+    #[orca(description = "Env map (REST/MCP only — CLI K=V parsing not currently supported).")]
     #[arg(skip)]
     pub env: Option<HashMap<String, String>>,
 
-    /// Tool mapping: set `map_orca_tool` + `map_external_tool` (uses `name` as the server).
+    #[orca(
+        description = "Tool mapping: set `map_orca_tool` + `map_external_tool` (uses `name` as the server)."
+    )]
     #[arg(long)]
     pub map_orca_tool: Option<String>,
     #[arg(long)]
     pub map_external_tool: Option<String>,
-    /// Remove a tool mapping by orca tool name.
+    #[orca(description = "Remove a tool mapping by orca tool name.")]
     #[arg(long)]
     pub unmap_orca_tool: Option<String>,
 
-    /// Auto-discover and map tools. Requires either `name` or `sync_all=true`.
+    #[orca(
+        description = "Auto-discover and map tools. Requires either `name` or `sync_all=true`."
+    )]
     #[arg(long)]
     pub sync: bool,
-    /// When set with `sync`, runs against every registered server.
+    #[orca(description = "When set with `sync`, runs against every registered server.")]
     #[arg(long)]
     pub sync_all: bool,
-    /// Fuzzy-match threshold for `sync` (default 0.8).
+    #[orca(description = "Fuzzy-match threshold for `sync` (default 0.8).")]
     #[arg(long)]
     pub sync_threshold: Option<f64>,
 }
@@ -227,16 +247,19 @@ pub struct McpUpdateArgs {
 #[derive(Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct McpUpdateOutput {
-    /// Notes per applied sub-operation.
+    #[orca(description = "Notes per applied sub-operation.")]
     pub applied: Vec<String>,
-    /// Populated when `sync` ran.
+    #[orca(description = "Populated when `sync` ran.")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sync: Option<SyncToolsOutput>,
 }
 
-/// [MUTATES STATE] Register/update a server, add or remove a tool mapping,
-/// and/or run a tool sync. Multiple sub-operations can be combined.
-#[orca_tool(domain = "mcp", verb = "update")]
+#[orca_tool(
+    id = "01a2641e-ed38-718a-a4d8-9dc1a3a3e655",
+    domain = "mcp",
+    verb = "update",
+    description = "[MUTATES STATE] Register/update a server, add or remove a tool mapping, and/or run a tool sync. Multiple sub-operations can be combined."
+)]
 async fn mcp_update(
     args: McpUpdateArgs,
     _ctx: &contract::ToolCtx,
@@ -355,7 +378,12 @@ pub struct McpDeleteOutput {
     pub changed: bool,
 }
 
-#[orca_tool(domain = "mcp", verb = "delete")]
+#[orca_tool(
+    id = "01a2641e-ed38-7562-a3cf-df25e02a3290",
+    domain = "mcp",
+    verb = "delete",
+    description = "Remove a registered MCP server and its tool mappings."
+)]
 async fn mcp_delete(
     args: McpDeleteArgs,
     _ctx: &contract::ToolCtx,
@@ -375,7 +403,7 @@ async fn mcp_delete(
 pub struct McpRunArgs {
     pub server: String,
     pub tool: String,
-    /// Opaque MCP `tools/call` arguments — upstream-defined per the MCP spec.
+    #[orca(description = "Opaque MCP `tools/call` arguments — upstream-defined per the MCP spec.")]
     #[serde(default)]
     #[arg(skip)]
     pub args: Option<sj::Map<String, sj::Value>>,
@@ -386,14 +414,12 @@ pub struct McpRunArgs {
 pub struct McpRunOutput {
     pub content: Vec<McpContent>,
     pub is_error: bool,
-    /// Opaque structured payload — upstream-defined per the MCP spec.
+    #[orca(description = "Opaque structured payload — upstream-defined per the MCP spec.")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub structured_content: Option<sj::Value>,
 }
 
-/// [MUTATES STATE] Invoke a tool on a registered MCP server. Returns the typed
-/// `tools/call` envelope.
-#[orca_tool(domain = "mcp", verb = "run", cli = skip)]
+#[orca_tool(id = "01a2641e-ed38-7ac4-a039-31c51b7b9816", domain = "mcp", verb = "run", cli = skip, description = "[MUTATES STATE] Invoke a tool on a registered MCP server. Returns the typed `tools/call` envelope.")]
 async fn mcp_run(args: McpRunArgs, _ctx: &contract::ToolCtx) -> anyhow::Result<McpRunOutput> {
     let arguments = match args.args {
         Some(m) => sj::Value::Object(m),
