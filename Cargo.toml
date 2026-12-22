@@ -39,7 +39,7 @@ path = "src/main.rs"
 # macros. The plugin names no async runtime, no HTTP client, and no streaming
 # crate directly — all such capability is reached through the toolkit seams.
 # The only genuinely-external crates are `dirs` and `toml` below.
-plugin-toolkit = { version = ">=0.2.8", registry = "gitea", package = "orca-plugin-toolkit", default-features = false, features = ["db", "tools", "http"] }
+plugin-toolkit = { version = "0.2.9-rc.7", registry = "gitea", package = "orca-plugin-toolkit", default-features = false, features = ["db", "tools", "http"] }
 
 # Justified niche dep: `dirs::home_dir()` resolves the OS-specific home dir to
 # locate the orca state DB when `ORCA_DB_PATH` is unset. This is a small
@@ -51,7 +51,7 @@ dirs = "5"
 # re-export a TOML parser, so the inlined `manifest::parse_path` (which
 # replaced the dropped db-crate `plugin_manifest::parse_path`) needs one
 # directly. See the migration report — this is a flagged external dep.
-toml = "0.8"
+toml = "1"
 
 # No async-runtime dep. Request serialization is owned by the seams: the toolkit
 # `process::Child` serializes concurrent stdio `request` calls behind its own

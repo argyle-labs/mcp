@@ -225,7 +225,7 @@ impl McpClient {
         if let Some(token) = &token {
             health_req = health_req.header("Authorization", format!("Bearer {token}"));
         }
-        let health = http.send(health_req)?;
+        let health = http.send(&health_req)?;
         if !health.is_success() {
             anyhow::bail!("SSE server health check failed: HTTP {}", health.status);
         }
@@ -324,14 +324,14 @@ impl McpClient {
                 if let Some(token) = token {
                     open_req = open_req.header("Authorization", format!("Bearer {token}"));
                 }
-                let mut events = http.events(open_req)?;
+                let mut events = http.events(&open_req)?;
                 if !(200..300).contains(&events.status()) {
                     anyhow::bail!("SSE open failed: HTTP {}", events.status());
                 }
 
                 // First event carries the `/message?sessionId=…` endpoint.
                 let session_post = loop {
-                    match events.next() {
+                    match events.next_event() {
                         Some(evt) if !evt.data.trim().is_empty() => {
                             break evt.data.trim().to_string();
                         }
@@ -352,9 +352,9 @@ impl McpClient {
                 if let Some(token) = token {
                     post_req = post_req.header("Authorization", format!("Bearer {token}"));
                 }
-                http.send(post_req)?;
+                http.send(&post_req)?;
 
-                while let Some(evt) = events.next() {
+                while let Some(evt) = events.next_event() {
                     let data = evt.data.trim();
                     if data.is_empty() {
                         continue;
@@ -391,11 +391,11 @@ impl McpClient {
                 if let Some(token) = token {
                     open_req = open_req.header("Authorization", format!("Bearer {token}"));
                 }
-                if let Ok(mut events) = http.events(open_req)
+                if let Ok(mut events) = http.events(&open_req)
                     && (200..300).contains(&events.status())
                 {
                     let mut session_post = String::new();
-                    while let Some(evt) = events.next() {
+                    while let Some(evt) = events.next_event() {
                         if !evt.data.trim().is_empty() {
                             session_post = evt.data.trim().to_string();
                             break;
@@ -414,7 +414,7 @@ impl McpClient {
                                 post_req =
                                     post_req.header("Authorization", format!("Bearer {token}"));
                             }
-                            _ = http.send(post_req);
+                            _ = http.send(&post_req);
                         }
                     }
                 }

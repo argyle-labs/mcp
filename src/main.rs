@@ -14,5 +14,5 @@ fn main() -> plugin_toolkit::anyhow::Result<()> {
     Plugin::named("mcp")
         .version(env!("CARGO_PKG_VERSION"))
         .tools(["mcp."])
-        .serve()
+        .serve(&plugin_toolkit::tool_registry::INVENTORY_DISPATCHER)
 }
