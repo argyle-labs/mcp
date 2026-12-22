@@ -51,7 +51,7 @@ dirs = "5"
 # re-export a TOML parser, so the inlined `manifest::parse_path` (which
 # replaced the dropped db-crate `plugin_manifest::parse_path`) needs one
 # directly. See the migration report — this is a flagged external dep.
-toml = "0.8"
+toml = "1"
 
 # No async-runtime dep. Request serialization is owned by the seams: the toolkit
 # `process::Child` serializes concurrent stdio `request` calls behind its own
