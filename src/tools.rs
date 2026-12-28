@@ -17,10 +17,10 @@ use std::sync::Arc;
 
 use crate::registry::mcp_pool;
 use crate::sync::mcp_sync_server;
+use plugin_toolkit::json_schema::JsonSchemaNode;
 use plugin_toolkit::mcp::types::{
     MappingEntry, McpContent, McpServerEntry, McpToolEntry, SyncToolsOutput, SyncToolsServerEntry,
 };
-use plugin_toolkit::json_schema::JsonSchemaNode;
 
 // ═══════════════════════════════════════════════════════════════════════════
 // mcp.list — every registered MCP server with mappings nested
@@ -93,9 +93,8 @@ pub struct McpDetailArgs {
     pub name: Option<String>,
 }
 
-#[orca_struct(no_clone)]
-#[derive(Default)]
-#[serde(rename_all = "camelCase", default)]
+#[orca_struct(no_clone, default)]
+#[serde(default)]
 pub struct McpDetailOutput {
     #[orca(description = "Populated when `name` was supplied.")]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -189,7 +188,7 @@ async fn mcp_detail(
 // ═══════════════════════════════════════════════════════════════════════════
 
 #[orca_struct(args)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(default)]
 pub struct McpUpdateArgs {
     #[orca(
         description = "Server name. Required for register/map/unmap/sync (unless `sync_all=true`)."
@@ -232,9 +231,8 @@ pub struct McpUpdateArgs {
     pub sync_threshold: Option<f64>,
 }
 
-#[orca_struct(no_clone)]
-#[derive(Default)]
-#[serde(rename_all = "camelCase", default)]
+#[orca_struct(no_clone, default)]
+#[serde(default)]
 pub struct McpUpdateOutput {
     #[orca(description = "Notes per applied sub-operation.")]
     pub applied: Vec<String>,
@@ -399,7 +397,6 @@ pub struct McpRunArgs {
 }
 
 #[orca_struct(no_clone)]
-#[serde(rename_all = "camelCase")]
 pub struct McpRunOutput {
     pub content: Vec<McpContent>,
     pub is_error: bool,

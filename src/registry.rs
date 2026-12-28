@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use plugin_toolkit::contract::config::OrcaEnv;
 use plugin_toolkit::core_tables;
-use plugin_toolkit::mcp::client::{McpPool, McpRegistry, McpServerConfig, PluginMcp};
+use plugin_toolkit::mcp::client::{
+    McpPool, McpRegistry, McpServerConfig, PluginMcp, PluginMcpManifest,
+};
 
 #[derive(Debug)]
 struct CoreTablesRegistry;
@@ -37,19 +39,18 @@ impl McpRegistry for CoreTablesRegistry {
                     .ok()
                     .and_then(|(manifest, _)| manifest.plugin.mcp)
                     .and_then(|mcp| {
-                        let command = mcp.command_nonempty().map(str::to_owned);
+                        let manifest = PluginMcpManifest {
+                            urls: mcp.urls(),
+                            command: mcp.command_nonempty().map(str::to_owned),
+                            args: mcp.args,
+                            env: mcp.env,
+                            token_env: mcp.token_env,
+                        };
                         let creds = core_tables::plugin_creds::list(&p.id)
                             .unwrap_or_default()
                             .into_iter()
                             .map(|c| (c.key, c.value));
-                        McpServerConfig::from_plugin_manifest(
-                            mcp.urls(),
-                            command.as_deref(),
-                            mcp.args,
-                            mcp.env,
-                            mcp.token_env.as_deref(),
-                            creds,
-                        )
+                        McpServerConfig::from_plugin_manifest(manifest, creds)
                     });
                 PluginMcp {
                     id: p.id,
