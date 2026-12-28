@@ -15,29 +15,18 @@ use plugin_toolkit::serde_json as sj;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::client::McpPool;
+use crate::registry::mcp_pool;
 use crate::sync::mcp_sync_server;
-use crate::types::{
+use plugin_toolkit::mcp::types::{
     MappingEntry, McpContent, McpServerEntry, McpToolEntry, SyncToolsOutput, SyncToolsServerEntry,
 };
 use plugin_toolkit::json_schema::JsonSchemaNode;
-
-pub(crate) fn make_mcp_pool() -> McpPool {
-    use plugin_toolkit::contract::config::{APP_DB_FILE, APP_STATE_DIR};
-    if let Ok(path) = std::env::var("ORCA_DB_PATH") {
-        return McpPool::new_with_db(std::path::PathBuf::from(path));
-    }
-    if let Some(home) = dirs::home_dir() {
-        return McpPool::new_with_db(home.join(APP_STATE_DIR).join(APP_DB_FILE));
-    }
-    McpPool::new()
-}
 
 // ═══════════════════════════════════════════════════════════════════════════
 // mcp.list — every registered MCP server with mappings nested
 // ═══════════════════════════════════════════════════════════════════════════
 
-#[orca_struct]
+#[orca_struct(no_clone)]
 pub struct McpServerRow {
     #[serde(flatten)]
     pub server: McpServerEntry,
@@ -47,7 +36,7 @@ pub struct McpServerRow {
 #[orca_struct(args)]
 pub struct McpListArgs {}
 
-#[orca_struct]
+#[orca_struct(no_clone)]
 pub struct McpListOutput {
     pub servers: Vec<McpServerRow>,
 }
@@ -104,7 +93,7 @@ pub struct McpDetailArgs {
     pub name: Option<String>,
 }
 
-#[orca_struct]
+#[orca_struct(no_clone)]
 #[derive(Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct McpDetailOutput {
@@ -125,9 +114,9 @@ pub struct McpDetailOutput {
 )]
 async fn mcp_detail(
     args: McpDetailArgs,
-    _ctx: &contract::ToolCtx,
+    ctx: &contract::ToolCtx,
 ) -> anyhow::Result<McpDetailOutput> {
-    let pool = make_mcp_pool();
+    let pool = mcp_pool(&ctx.config.env);
     let raw_tools = pool.all_tools().await;
 
     let filter_name = args.name.as_deref();
@@ -243,7 +232,7 @@ pub struct McpUpdateArgs {
     pub sync_threshold: Option<f64>,
 }
 
-#[orca_struct]
+#[orca_struct(no_clone)]
 #[derive(Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct McpUpdateOutput {
@@ -409,7 +398,7 @@ pub struct McpRunArgs {
     pub args: Option<sj::Map<String, sj::Value>>,
 }
 
-#[orca_struct]
+#[orca_struct(no_clone)]
 #[serde(rename_all = "camelCase")]
 pub struct McpRunOutput {
     pub content: Vec<McpContent>,
@@ -420,12 +409,12 @@ pub struct McpRunOutput {
 }
 
 #[orca_tool(id = "01a2641e-ed38-7ac4-a039-31c51b7b9816", domain = "mcp", verb = "run", cli = skip, description = "[MUTATES STATE] Invoke a tool on a registered MCP server. Returns the typed `tools/call` envelope.")]
-async fn mcp_run(args: McpRunArgs, _ctx: &contract::ToolCtx) -> anyhow::Result<McpRunOutput> {
+async fn mcp_run(args: McpRunArgs, ctx: &contract::ToolCtx) -> anyhow::Result<McpRunOutput> {
     let arguments = match args.args {
         Some(m) => sj::Value::Object(m),
         None => sj::json!({}),
     };
-    let pool = Arc::new(make_mcp_pool());
+    let pool = Arc::new(mcp_pool(&ctx.config.env));
     let client = pool
         .get_or_connect(&args.server)
         .await

@@ -23,7 +23,7 @@ use std::sync::Arc;
 use plugin_toolkit::contract;
 use plugin_toolkit::prelude::*;
 
-use crate::client::McpPool;
+use crate::registry::mcp_pool;
 
 #[orca_struct(args)]
 pub struct McpHealthArgs {
@@ -49,25 +49,14 @@ pub struct McpHealthOutput {
     pub servers: Vec<McpHealthServer>,
 }
 
-fn make_mcp_pool() -> McpPool {
-    use plugin_toolkit::contract::config::{APP_DB_FILE, APP_STATE_DIR};
-    if let Ok(path) = std::env::var("ORCA_DB_PATH") {
-        return McpPool::new_with_db(std::path::PathBuf::from(path));
-    }
-    if let Some(home) = dirs::home_dir() {
-        return McpPool::new_with_db(home.join(APP_STATE_DIR).join(APP_DB_FILE));
-    }
-    McpPool::new()
-}
-
 #[orca_tool(
     id = "01a2641e-ed39-7b12-8527-190844ec8e55",
     domain = "mcp",
     verb = "health",
     description = "Probe registered MCP server(s) with the real connect + handshake sequence and report reachability. The lifecycle \"is it alive\" check for an MCP client — does live I/O, never a table lookup."
 )]
-async fn mcp_health(args: McpHealthArgs, _ctx: &contract::ToolCtx) -> Result<McpHealthOutput> {
-    let pool = Arc::new(make_mcp_pool());
+async fn mcp_health(args: McpHealthArgs, ctx: &contract::ToolCtx) -> Result<McpHealthOutput> {
+    let pool = Arc::new(mcp_pool(&ctx.config.env));
     let configs = pool.read_configs();
 
     let names: Vec<String> = match args.name {

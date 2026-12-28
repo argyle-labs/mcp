@@ -13,7 +13,7 @@
 //!   `{prefix}_spec_list`/`{prefix}_spec_schema` tools into orca's spec
 //!   registry (see `sync_specs`; formerly core `spec.sync-mcp`).
 //!
-//! The long-lived `McpPool` (`client`) owns the JSON-RPC clients and is shared
+//! The long-lived core `McpPool` (`plugin_toolkit::mcp`) owns the JSON-RPC clients and is shared
 //! by every tool. Registry rows live in orca's own state DB, read through the
 //! toolkit's re-exported `db` surface.
 //!
@@ -21,11 +21,9 @@
 //! the single gateway. The only non-orca crate this plugin names is `dirs` (OS
 //! home-dir lookup).
 
-pub mod client;
-pub mod context7;
 pub mod lifecycle;
 pub mod manifest;
+mod registry;
 pub mod sync;
 pub mod sync_specs;
 pub mod tools;
-pub mod types;
