@@ -16,7 +16,7 @@ use plugin_toolkit::core_tables;
 use plugin_toolkit::prelude::*;
 use plugin_toolkit::serde_json::{Value, json};
 
-use crate::tools::make_mcp_pool;
+use crate::registry::mcp_pool;
 
 #[orca_struct(args)]
 pub struct McpSyncSpecsArgs {
@@ -24,8 +24,7 @@ pub struct McpSyncSpecsArgs {
     pub server: String,
 }
 
-#[orca_struct]
-#[orca(
+#[orca_struct(
     description = "Result of an `mcp.sync_specs` run. Local mirror of the former db-crate `openapi_specs_registry::SyncMcpSpecsResult`, which lived behind the heavy `db-incore` path and is gone on the light profile."
 )]
 pub struct SyncMcpSpecsResult {
@@ -45,13 +44,16 @@ pub struct SyncMcpSpecsResult {
 )]
 async fn mcp_sync_specs(
     args: McpSyncSpecsArgs,
-    _ctx: &contract::ToolCtx,
+    ctx: &contract::ToolCtx,
 ) -> anyhow::Result<SyncMcpSpecsResult> {
-    sync_specs(&args.server).await
+    sync_specs(&args.server, &ctx.config.env).await
 }
 
-async fn sync_specs(server: &str) -> anyhow::Result<SyncMcpSpecsResult> {
-    let pool = make_mcp_pool();
+async fn sync_specs(
+    server: &str,
+    env: &contract::config::OrcaEnv,
+) -> anyhow::Result<SyncMcpSpecsResult> {
+    let pool = mcp_pool(env);
     let prefix = server.split('-').next().unwrap_or(server).to_string();
     let list_tool = format!("{prefix}_spec_list");
     let client = pool
