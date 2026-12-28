@@ -11,8 +11,5 @@ use mcp as _;
 use plugin_toolkit::plugin::Plugin;
 
 fn main() -> plugin_toolkit::anyhow::Result<()> {
-    Plugin::named("mcp")
-        .version(env!("CARGO_PKG_VERSION"))
-        .tools(["mcp."])
-        .serve()
+    Plugin::named("mcp").tools(["mcp."]).serve()
 }
