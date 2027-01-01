@@ -1,18 +1,11 @@
-//! MCP server discovery helper — `mcp_sync_server` shared by the management
-//! service impl (orca mcp sync) and the `/api/mcp/sync` REST handler.
-//!
-//! `serde_json::Value` is allowed here because we're parsing wire-level MCP
-//! protocol responses from a remote server we don't control — modelling each
-//! possible MCP `tools/list` shape with typed structs would just be a lossy
-//! re-encoding of the same opaque blob.
 #![allow(clippy::disallowed_types)]
 
 use plugin_toolkit::anyhow::{self, Context};
 use plugin_toolkit::core_tables;
-use plugin_toolkit::core_tables::mcp_servers::ServerRow;
+use plugin_toolkit::mcp::client::McpServerConfig;
 use plugin_toolkit::serde_json;
 
-pub fn mcp_sync_server(server: &ServerRow, _threshold: f64) -> anyhow::Result<(usize, usize)> {
+pub fn mcp_sync_server(name: &str, server: &McpServerConfig) -> anyhow::Result<(usize, usize)> {
     use std::io::{BufRead, BufReader, Write};
     use std::process::{Command, Stdio};
 
@@ -68,10 +61,10 @@ pub fn mcp_sync_server(server: &ServerRow, _threshold: f64) -> anyhow::Result<(u
     _ = child.kill();
 
     if external_tools.is_empty() {
-        anyhow::bail!("no tools returned from {}", server.name);
+        anyhow::bail!("no tools returned from {name}");
     }
 
-    let existing = core_tables::tool_mappings::list(&server.name)?;
+    let existing = core_tables::tool_mappings::list(name)?;
     let already_mapped: std::collections::HashSet<String> = existing
         .iter()
         .filter(|r| r.match_type == "explicit")
@@ -95,7 +88,7 @@ pub fn mcp_sync_server(server: &ServerRow, _threshold: f64) -> anyhow::Result<(u
         }
         let row = core_tables::tool_mappings::MappingRow {
             orca_tool: ext_name.to_string(),
-            mcp_name: server.name.clone(),
+            mcp_name: name.to_string(),
             external_tool: ext_name.to_string(),
             match_type: "auto_discovered".to_string(),
             confidence: Some(1.0),

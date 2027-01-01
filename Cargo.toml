@@ -1,9 +1,7 @@
 [package]
 name = "mcp"
-version = "0.0.0"
+version = "0.1.9"
 license = "LicenseRef-PolyForm-Strict-1.0.0"
-# 2024 edition: the federation client uses `if let … && …` let-chains, stable
-# only in the 2024 edition (matches the orca workspace edition).
 edition = "2024"
 description = "Federates MCP servers (stdio + HTTP/SSE) into orca's tool surface — an MCP client"
 
@@ -13,34 +11,19 @@ category = "ai"
 [lib]
 name = "mcp"
 path = "src/lib.rs"
-# `rlib` retains the in-crate `#[cfg(test)]` harness + lets the workspace use it
-# as a normal Rust lib. The plugin artifact is now the `[[bin]]` below — a
-# dynamic subprocess the loader spawns, not a dlopened cdylib.
 crate-type = ["rlib"]
 
 [[bin]]
 name = "mcp"
 path = "src/main.rs"
 
-# MCP (Model Context Protocol) client plugin. Federates registered MCP servers
-# (stdio + HTTP/SSE transports), maps their tools into orca's namespace, and
-# exposes the `mcp.{list, detail, update, delete, run}` tool surface. Pure
-# client — there is no MCP service this plugin hosts; it speaks the MCP wire
-# protocol to whatever servers the operator registers.
-
 [dependencies]
-# The SOLE orca dependency; the MCP client and pool come from core via `plugin_toolkit::mcp`.
-plugin-toolkit = { git = "https://github.com/argyle-labs/orca", branch = "main", package = "orca-plugin-toolkit", default-features = false, features = ["db", "tools", "http", "mcp"] }
+plugin-toolkit = { git = "https://github.com/argyle-labs/orca", branch = "feat/core-complete", package = "orca-plugin-toolkit", default-features = false, features = ["db", "tools", "http", "mcp"] }
 
-# Plugin manifests (`orca-plugin.toml`) are TOML; the toolkit does not
-# re-export a TOML parser, so the inlined `manifest::parse_path` (which
-# replaced the dropped db-crate `plugin_manifest::parse_path`) needs one
-# directly. See the migration report — this is a flagged external dep.
 toml = "1"
+serde = { version = "1", features = ["derive"] }
+schemars = "1"
 
-# Match orca's workspace lint floor: discarding a Result/Option via
-# `let _ = ...` was a load-bearing past incident, so keep it a hard error here
-# too — the plugin must stay portable back into the orca workspace.
 [lints.clippy]
 let_underscore_must_use = "deny"
 

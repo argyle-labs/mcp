@@ -11,22 +11,7 @@ struct CoreTablesRegistry;
 
 impl McpRegistry for CoreTablesRegistry {
     fn servers(&self) -> Vec<(String, McpServerConfig)> {
-        core_tables::mcp_servers::list()
-            .unwrap_or_default()
-            .into_iter()
-            .map(|row| {
-                (
-                    row.name,
-                    McpServerConfig {
-                        command: row.command,
-                        args: row.args,
-                        env: row.env,
-                        token: None,
-                        fallback_urls: vec![],
-                    },
-                )
-            })
-            .collect()
+        crate::instance::servers().unwrap_or_default()
     }
 
     fn enabled_plugins(&self) -> Vec<PluginMcp> {

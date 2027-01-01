@@ -1,14 +1,3 @@
-//! Minimal `orca-plugin.toml` reader — the slice of the manifest the MCP
-//! federation loader needs.
-//!
-//! Replaces the dropped db-crate `plugin_manifest::parse_path`. Only the
-//! `[plugin.mcp]` transport section is modelled, matching exactly what
-//! `client::read_configs` reads: the command/args/env, the SSE `url`/`urls`
-//! priority list, and the `token_env` Bearer key.
-//!
-//! `toml` is named directly here because the toolkit re-exports no TOML parser;
-//! it is the sole external crate this file needs (see the migration report).
-
 use plugin_toolkit::serde::Deserialize;
 use std::collections::HashMap;
 
@@ -41,8 +30,6 @@ pub struct McpSection {
 }
 
 impl McpSection {
-    /// SSE URLs in priority order: the explicit `urls` list if present,
-    /// otherwise the single `url`, otherwise empty (stdio transport).
     pub fn urls(&self) -> Vec<String> {
         if !self.urls.is_empty() {
             self.urls.clone()
@@ -53,7 +40,6 @@ impl McpSection {
         }
     }
 
-    /// The stdio command, or `None` when it is unset (empty string).
     pub fn command_nonempty(&self) -> Option<&str> {
         if self.command.is_empty() {
             None
@@ -63,8 +49,6 @@ impl McpSection {
     }
 }
 
-/// Parse an `orca-plugin.toml` from disk. Returns the manifest plus the
-/// canonicalized absolute path string.
 pub fn parse_path(path: &str) -> plugin_toolkit::anyhow::Result<(Manifest, String)> {
     use plugin_toolkit::anyhow::Context;
 

@@ -1,13 +1,3 @@
-//! `mcp.sync_specs` — pull OpenAPI specs from a registered MCP server into
-//! orca's spec registry.
-//!
-//! Connects to `server`, calls its `{prefix}_spec_list` / `{prefix}_spec_schema`
-//! tools, and upserts every advertised repo into `db::openapi_specs`. This is
-//! federation functionality (it drives a registered MCP server via `McpPool`),
-//! so it lives with the rest of the MCP client surface rather than in core
-//! `spec`. Formerly `spec.sync-mcp`.
-//!
-//! MCP tool responses are arbitrary upstream JSON — opaque payload escape hatch.
 #![allow(clippy::disallowed_types)]
 
 use plugin_toolkit::anyhow::{self, Context, anyhow};
@@ -18,15 +8,13 @@ use plugin_toolkit::serde_json::{Value, json};
 
 use crate::registry::mcp_pool;
 
-#[orca_struct(args)]
+#[orca::object(args)]
 pub struct McpSyncSpecsArgs {
     #[orca(description = "Registered MCP server to pull specs from.")]
     pub server: String,
 }
 
-#[orca_struct(
-    description = "Result of an `mcp.sync_specs` run. Local mirror of the former db-crate `openapi_specs_registry::SyncMcpSpecsResult`, which lived behind the heavy `db-incore` path and is gone on the light profile."
-)]
+#[orca::object]
 pub struct SyncMcpSpecsResult {
     #[orca(description = "The server the specs were pulled from.")]
     pub server: String,
@@ -36,11 +24,12 @@ pub struct SyncMcpSpecsResult {
     pub errors: Vec<String>,
 }
 
-#[orca_tool(
+#[orca::tool(
     id = "01a2641e-ed38-7bea-9360-846b324b2e1e",
     domain = "mcp",
     verb = "sync_specs",
-    description = "[MUTATES STATE] Connect to `server` (a registered MCP server), call its `{prefix}_spec_list` and `{prefix}_spec_schema` tools, and upsert every advertised repo into orca.db."
+    role = "admin",
+    description = "Connect to `server` (a registered MCP server), call its `{prefix}_spec_list` and `{prefix}_spec_schema` tools, and upsert every advertised repo into orca.db."
 )]
 async fn mcp_sync_specs(
     args: McpSyncSpecsArgs,

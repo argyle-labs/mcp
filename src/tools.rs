@@ -1,10 +1,3 @@
-//! MCP tool surface — flat surface (`mcp.{list, detail, update, delete, run}`).
-//! An MCP server is the resource; its tool mappings nest into the row.
-//! `update` covers register / map / unmap / sync — args determine which.
-//!
-//! `mcp.run` envelopes opaque MCP `tools/call` payloads — that JSON shape is
-//! upstream-defined by the MCP spec so the typed surface stops at the
-//! envelope.
 #![allow(clippy::disallowed_types)]
 
 use plugin_toolkit::anyhow;
@@ -12,262 +5,49 @@ use plugin_toolkit::contract;
 use plugin_toolkit::core_tables;
 use plugin_toolkit::prelude::*;
 use plugin_toolkit::serde_json as sj;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::registry::mcp_pool;
 use crate::sync::mcp_sync_server;
-use plugin_toolkit::json_schema::JsonSchemaNode;
-use plugin_toolkit::mcp::types::{
-    MappingEntry, McpContent, McpServerEntry, McpToolEntry, SyncToolsOutput, SyncToolsServerEntry,
-};
+use plugin_toolkit::mcp::types::{McpContent, SyncToolsServerEntry};
 
-// ═══════════════════════════════════════════════════════════════════════════
-// mcp.list — every registered MCP server with mappings nested
-// ═══════════════════════════════════════════════════════════════════════════
-
-#[orca_struct(no_clone)]
-pub struct McpServerRow {
-    #[serde(flatten)]
-    pub server: McpServerEntry,
-    pub mappings: Vec<MappingEntry>,
-}
-
-#[orca_struct(args)]
-pub struct McpListArgs {}
-
-#[orca_struct(no_clone)]
-pub struct McpListOutput {
-    pub servers: Vec<McpServerRow>,
-}
-
-#[orca_tool(
-    id = "01a2641e-ed38-7f98-9d3f-c6422782f144",
-    domain = "mcp",
-    verb = "list",
-    description = "List every registered MCP server with its tool mappings nested."
-)]
-async fn mcp_list(_args: McpListArgs, _ctx: &contract::ToolCtx) -> anyhow::Result<McpListOutput> {
-    let servers = core_tables::mcp_servers::list()?;
-    let all_mappings = core_tables::tool_mappings::all()?;
-    let rows = servers
-        .into_iter()
-        .map(|s| {
-            let mappings = all_mappings
-                .iter()
-                .filter(|m| m.mcp_name == s.name)
-                .map(|m| MappingEntry {
-                    orca_tool: m.orca_tool.clone(),
-                    mcp_name: m.mcp_name.clone(),
-                    external_tool: m.external_tool.clone(),
-                    match_type: m.match_type.clone(),
-                    confidence: m.confidence,
-                    enabled: m.enabled,
-                })
-                .collect();
-            McpServerRow {
-                server: McpServerEntry {
-                    name: s.name,
-                    command: s.command,
-                    args: s.args,
-                    env: s.env,
-                    enabled: s.enabled,
-                },
-                mappings,
-            }
-        })
-        .collect();
-    Ok(McpListOutput { servers: rows })
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// mcp.detail — one server + mappings + live tool advertisement
-// ═══════════════════════════════════════════════════════════════════════════
-
-#[orca_struct(args)]
-pub struct McpDetailArgs {
-    #[orca(
-        description = "Server name. Omit to return the full federated tool catalogue across all servers."
-    )]
-    #[serde(default)]
-    pub name: Option<String>,
-}
-
-#[orca_struct(no_clone, default)]
-#[serde(default)]
-pub struct McpDetailOutput {
-    #[orca(description = "Populated when `name` was supplied.")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub server: Option<McpServerRow>,
-    #[orca(
-        description = "Live tool advertisement. When `name` is set, only that server's tools; when omitted, every registered server's tools."
-    )]
-    pub tools: Vec<McpToolEntry>,
-}
-
-#[orca_tool(
-    id = "01a2641e-ed38-74a0-8ad4-d81e50239d5d",
-    domain = "mcp",
-    verb = "detail",
-    description = "Show one registered MCP server with its mappings, plus the live tool advertisement."
-)]
-async fn mcp_detail(
-    args: McpDetailArgs,
-    ctx: &contract::ToolCtx,
-) -> anyhow::Result<McpDetailOutput> {
-    let pool = mcp_pool(&ctx.config.env);
-    let raw_tools = pool.all_tools().await;
-
-    let filter_name = args.name.as_deref();
-    let tools: Vec<McpToolEntry> = raw_tools
-        .into_iter()
-        .filter_map(|v| {
-            let server = v.get("server").and_then(|s| s.as_str())?.to_string();
-            if let Some(n) = filter_name
-                && server != n
-            {
-                return None;
-            }
-            Some(McpToolEntry {
-                server,
-                name: v
-                    .get("name")
-                    .and_then(|s| s.as_str())
-                    .unwrap_or("")
-                    .to_string(),
-                description: v
-                    .get("description")
-                    .and_then(|s| s.as_str())
-                    .unwrap_or("")
-                    .to_string(),
-                input_schema: v
-                    .get("inputSchema")
-                    .cloned()
-                    .and_then(|x| sj::from_value::<JsonSchemaNode>(x).ok())
-                    .unwrap_or_default(),
-            })
-        })
-        .collect();
-
-    let server = if let Some(name) = filter_name {
-        let servers = core_tables::mcp_servers::list()?;
-        let s = servers
-            .into_iter()
-            .find(|s| s.name == name)
-            .ok_or_else(|| anyhow::anyhow!("server '{name}' not found"))?;
-        let mappings = core_tables::tool_mappings::list(name)?
-            .into_iter()
-            .map(|m| MappingEntry {
-                orca_tool: m.orca_tool,
-                mcp_name: m.mcp_name,
-                external_tool: m.external_tool,
-                match_type: m.match_type,
-                confidence: m.confidence,
-                enabled: m.enabled,
-            })
-            .collect();
-        Some(McpServerRow {
-            server: McpServerEntry {
-                name: s.name,
-                command: s.command,
-                args: s.args,
-                env: s.env,
-                enabled: s.enabled,
-            },
-            mappings,
-        })
-    } else {
-        None
-    };
-
-    Ok(McpDetailOutput { server, tools })
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// mcp.update — register/update a server, map/unmap a tool, or sync
-// ═══════════════════════════════════════════════════════════════════════════
-
-#[orca_struct(args)]
-#[serde(default)]
+#[orca::object(args)]
 pub struct McpUpdateArgs {
-    #[orca(
-        description = "Server name. Required for register/map/unmap/sync (unless `sync_all=true`)."
-    )]
+    #[orca(description = "Registered MCP server. Required unless `sync_all` is set.")]
     #[arg(long)]
     pub name: Option<String>,
-    #[orca(
-        description = "Register-or-update: when set, upserts the server row using `name`+this+args+env."
-    )]
-    #[arg(long)]
-    pub command: Option<String>,
-    #[orca(description = "Arg list for the server command.")]
-    #[arg(long)]
-    pub args: Option<Vec<String>>,
-    #[orca(description = "Env map (REST/MCP only — CLI K=V parsing not currently supported).")]
-    #[arg(skip)]
-    pub env: Option<HashMap<String, String>>,
-
-    #[orca(
-        description = "Tool mapping: set `map_orca_tool` + `map_external_tool` (uses `name` as the server)."
-    )]
     #[arg(long)]
     pub map_orca_tool: Option<String>,
     #[arg(long)]
     pub map_external_tool: Option<String>,
-    #[orca(description = "Remove a tool mapping by orca tool name.")]
     #[arg(long)]
     pub unmap_orca_tool: Option<String>,
-
-    #[orca(
-        description = "Auto-discover and map tools. Requires either `name` or `sync_all=true`."
-    )]
+    #[orca(default)]
     #[arg(long)]
     pub sync: bool,
-    #[orca(description = "When set with `sync`, runs against every registered server.")]
+    #[orca(default)]
     #[arg(long)]
     pub sync_all: bool,
-    #[orca(description = "Fuzzy-match threshold for `sync` (default 0.8).")]
-    #[arg(long)]
-    pub sync_threshold: Option<f64>,
 }
 
-#[orca_struct(no_clone, default)]
-#[serde(default)]
+#[orca::object(no_clone, default, omit_empty)]
 pub struct McpUpdateOutput {
-    #[orca(description = "Notes per applied sub-operation.")]
     pub applied: Vec<String>,
-    #[orca(description = "Populated when `sync` ran.")]
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sync: Option<SyncToolsOutput>,
+    pub synced: Vec<SyncToolsServerEntry>,
 }
 
-#[orca_tool(
+#[orca::tool(
     id = "01a2641e-ed38-718a-a4d8-9dc1a3a3e655",
     domain = "mcp",
     verb = "update",
-    description = "[MUTATES STATE] Register/update a server, add or remove a tool mapping, and/or run a tool sync. Multiple sub-operations can be combined."
+    role = "admin",
+    description = "Map or unmap a federated tool, or discover and map a registered server's tools."
 )]
 async fn mcp_update(
     args: McpUpdateArgs,
     _ctx: &contract::ToolCtx,
 ) -> anyhow::Result<McpUpdateOutput> {
     let mut out = McpUpdateOutput::default();
-
-    if let Some(command) = &args.command {
-        let name = args
-            .name
-            .as_deref()
-            .ok_or_else(|| anyhow::anyhow!("name required to register a server"))?;
-        let row = core_tables::mcp_servers::ServerRow {
-            name: name.to_string(),
-            command: command.clone(),
-            args: args.args.clone().unwrap_or_default(),
-            env: args.env.clone().unwrap_or_default(),
-            enabled: true,
-        };
-        core_tables::mcp_servers::upsert(&row)?;
-        out.applied.push(format!("server-upserted:{name}"));
-    }
 
     match (
         args.map_orca_tool.as_deref(),
@@ -278,10 +58,7 @@ async fn mcp_update(
                 .name
                 .as_deref()
                 .ok_or_else(|| anyhow::anyhow!("name required to create a mapping"))?;
-            let servers = core_tables::mcp_servers::list()?;
-            if !servers.iter().any(|s| s.name == name) {
-                anyhow::bail!("MCP server '{name}' not registered");
-            }
+            crate::instance::server(name)?;
             core_tables::tool_mappings::upsert(&core_tables::tool_mappings::MappingRow {
                 orca_tool: orca.to_string(),
                 mcp_name: name.to_string(),
@@ -307,40 +84,32 @@ async fn mcp_update(
     }
 
     if args.sync {
-        let threshold = args.sync_threshold.unwrap_or(0.8);
-        let servers = core_tables::mcp_servers::list()?;
-        let targets: Vec<&core_tables::mcp_servers::ServerRow> = if args.sync_all {
-            servers.iter().collect()
+        let targets = if args.sync_all {
+            crate::instance::servers()?
         } else {
             let name = args
                 .name
                 .as_deref()
                 .ok_or_else(|| anyhow::anyhow!("sync requires name or sync_all=true"))?;
-            vec![
-                servers
-                    .iter()
-                    .find(|s| s.name == name)
-                    .ok_or_else(|| anyhow::anyhow!("server '{name}' not found"))?,
-            ]
+            vec![(name.to_string(), crate::instance::server(name)?)]
         };
-        let results = targets
-            .into_iter()
-            .map(|s| match mcp_sync_server(s, threshold) {
+        out.synced = targets
+            .iter()
+            .map(|(name, config)| match mcp_sync_server(name, config) {
                 Ok((added, skipped)) => SyncToolsServerEntry {
-                    server: s.name.clone(),
+                    server: name.clone(),
                     added: added as u32,
                     skipped: skipped as u32,
                     error: None,
                 },
                 Err(e) => SyncToolsServerEntry {
-                    server: s.name.clone(),
+                    server: name.clone(),
                     added: 0,
                     skipped: 0,
                     error: Some(e.to_string()),
                 },
             })
             .collect();
-        out.sync = Some(SyncToolsOutput { results });
         out.applied.push("sync".to_string());
     }
 
@@ -350,62 +119,28 @@ async fn mcp_update(
     Ok(out)
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// mcp.delete — remove a server (cascades mappings)
-// ═══════════════════════════════════════════════════════════════════════════
-
-#[orca_struct(args)]
-pub struct McpDeleteArgs {
-    pub name: String,
-}
-
-#[orca_struct]
-pub struct McpDeleteOutput {
-    pub name: String,
-    pub changed: bool,
-}
-
-#[orca_tool(
-    id = "01a2641e-ed38-7562-a3cf-df25e02a3290",
-    domain = "mcp",
-    verb = "delete",
-    description = "Remove a registered MCP server and its tool mappings."
-)]
-async fn mcp_delete(
-    args: McpDeleteArgs,
-    _ctx: &contract::ToolCtx,
-) -> anyhow::Result<McpDeleteOutput> {
-    let changed = core_tables::mcp_servers::remove(&args.name)?;
-    Ok(McpDeleteOutput {
-        name: args.name,
-        changed,
-    })
-}
-
-// ═══════════════════════════════════════════════════════════════════════════
-// mcp.run — execute a tool on a registered MCP server (RPC verb)
-// ═══════════════════════════════════════════════════════════════════════════
-
-#[orca_struct(args)]
+#[orca::object(args)]
 pub struct McpRunArgs {
     pub server: String,
     pub tool: String,
-    #[orca(description = "Opaque MCP `tools/call` arguments — upstream-defined per the MCP spec.")]
-    #[serde(default)]
     #[arg(skip)]
     pub args: Option<sj::Map<String, sj::Value>>,
 }
 
-#[orca_struct(no_clone)]
+#[orca::object(no_clone, omit_empty)]
 pub struct McpRunOutput {
     pub content: Vec<McpContent>,
     pub is_error: bool,
-    #[orca(description = "Opaque structured payload — upstream-defined per the MCP spec.")]
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub structured_content: Option<sj::Value>,
 }
 
-#[orca_tool(id = "01a2641e-ed38-7ac4-a039-31c51b7b9816", domain = "mcp", verb = "run", cli = skip, description = "[MUTATES STATE] Invoke a tool on a registered MCP server. Returns the typed `tools/call` envelope.")]
+#[orca::tool(
+    id = "01a2641e-ed38-7ac4-a039-31c51b7b9816",
+    domain = "mcp",
+    verb = "run",
+    role = "admin",
+    description = "Invoke a tool on a registered MCP server."
+)]
 async fn mcp_run(args: McpRunArgs, ctx: &contract::ToolCtx) -> anyhow::Result<McpRunOutput> {
     let arguments = match args.args {
         Some(m) => sj::Value::Object(m),
